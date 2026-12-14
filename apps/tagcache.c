@@ -5431,6 +5431,26 @@ static void tagcache_thread(void)
     cpu_boost(true);
     /* If the previous cache build/update was interrupted, commit
      * the changes first in foreground. */
+#ifdef SHANLING_Q2
+    /* A scan interrupted before it finished (power off, or Rockbox left
+     * during the boot-time scan) leaves a temp file whose header it never
+     * wrote: zeros. Committing that is what the prompt's Yes would do, and
+     * commit() only removes a file with a bad header, so remove it without
+     * asking: the wheel answers the prompt No and leaves it to ask again */
+    if (db_file_exists(TAGCACHE_FILE_TEMP))
+    {
+        struct tagcache_header tch;
+        int fd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDONLY);
+        if (fd >= 0)
+        {
+            bool unwritten = read(fd, &tch, sizeof tch) != sizeof tch ||
+                             tch.magic != TAGCACHE_MAGIC;
+            close(fd);
+            if (unwritten)
+                remove_db_file(TAGCACHE_FILE_TEMP);
+        }
+    }
+#endif
     if (db_file_exists(TAGCACHE_FILE_TEMP))
     {
 #if !(defined(__APPLE__) && (CONFIG_PLATFORM & PLATFORM_SDL))
